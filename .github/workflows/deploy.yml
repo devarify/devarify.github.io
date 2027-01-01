@@ -1,0 +1,38 @@
+# Log workflow ini bisa dibaca siapa saja, jadi keluaran setiap langkah disembunyikan.
+name: Deploy
+on: workflow_dispatch
+permissions: {}
+concurrency: { group: pages, cancel-in-progress: false }
+env: { ASTRO_TELEMETRY_DISABLED: 1 }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: devarify/portofolio-source
+          ref: main
+          ssh-key: ${{ secrets.KUNCI_SUMBER }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22.24.0 }
+      - name: Siapkan
+        run: npm ci --no-audit --no-fund > /dev/null 2>&1
+      - name: Periksa isi
+        run: npm run --silent periksa -- --diam
+      - name: Bangun
+        run: npm run build > /dev/null 2>&1
+      - name: Periksa hasil
+        run: npm run --silent periksa -- dist --diam
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with: { path: dist }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
